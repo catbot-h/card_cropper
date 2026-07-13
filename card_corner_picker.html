@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card corner picker</title>
+<style>
+  :root{
+    --paper:#F6F4EC;
+    --paper-2:#EFEBDF;
+    --ink:#20262F;
+    --ink-soft:#5B6472;
+    --line:#C9C2AE;
+    --blue:#2E5090;
+    --blue-soft:#DCE6F5;
+    --blue-deep:#1B3766;
+    --warn:#B4432A;
+    --radius:10px;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--paper-2) 1px, transparent 1px) 0 0/100% 28px,
+      linear-gradient(90deg, var(--paper-2) 1px, transparent 1px) 0 0/28px 100%,
+      var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{margin-bottom:24px;}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--blue);
+    margin:0 0 6px;
+  }
+  h1{font-size:24px;font-weight:600;margin:0 0 8px;letter-spacing:-0.01em;}
+  .sub{color:var(--ink-soft);font-size:14px;line-height:1.5;margin:0;max-width:56ch;}
+
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px;
+    margin-top:20px;
+  }
+
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:var(--radius);
+    padding:36px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--blue);
+    background:var(--blue-soft);
+  }
+  .dropzone p{margin:0;font-size:14px;color:var(--ink-soft);}
+  .dropzone strong{color:var(--blue-deep);}
+  input[type=file]{display:none;}
+
+  .stage-outer{
+    position:relative;
+    display:inline-block;
+    max-width:100%;
+    line-height:0;
+    background:repeating-conic-gradient(#EFEBDF 0% 25%, #F6F4EC 0% 50%) 0 0/16px 16px;
+    border-radius:6px;
+    overflow:hidden;
+    touch-action:none;
+  }
+  #previewImg{display:block;max-width:100%;height:auto;user-select:none;-webkit-user-drag:none;}
+  #overlay{position:absolute;top:0;left:0;touch-action:none;}
+  .handle{cursor:grab;}
+  .handle:active{cursor:grabbing;}
+
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:600;
+  }
+
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:18px;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:12px;color:var(--ink-soft);}
+  .field input[type=number]{
+    width:88px;
+    padding:6px 8px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-family:var(--mono);
+    font-size:13px;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);}
+  .check input{accent-color:var(--blue);}
+
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  button{
+    font-family:var(--sans);
+    font-size:13px;
+    font-weight:600;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    cursor:pointer;
+    transition:background .12s, border-color .12s, transform .05s;
+  }
+  button:hover{border-color:var(--blue);}
+  button:active{transform:scale(0.98);}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;}
+  button.primary:hover{background:var(--blue-deep);border-color:var(--blue-deep);}
+  button:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .coords{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+    margin-top:16px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+  .coords div{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 8px;
+  }
+  .coords b{color:var(--blue-deep);display:block;font-size:10px;letter-spacing:0.05em;}
+
+  .status{font-size:13px;color:var(--ink-soft);margin-top:12px;min-height:18px;}
+  .status.err{color:var(--warn);}
+
+  #outputCanvas{
+    max-width:100%;
+    display:block;
+    border-radius:6px;
+    border:1px solid var(--line);
+  }
+  .result-actions{display:flex;gap:10px;margin-top:14px;}
+  a.download{
+    font-family:var(--sans);
+    font-size:13px;
+    font-weight:600;
+    padding:9px 16px;
+    border-radius:8px;
+    background:var(--blue);
+    color:#fff;
+    text-decoration:none;
+    display:inline-flex;
+    align-items:center;
+  }
+  a.download:hover{background:var(--blue-deep);}
+
+  section{display:none;}
+  section.visible{display:block;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Card scanner — manual mode</p>
+    <h1>Pick the four corners yourself</h1>
+    <p class="sub">Upload a photo, drag the four points to where the card's edges would meet if extended (its true corners, even if the physical card is die-cut with rounded corners), then flatten it into a straight, cropped image — the same de-warp a scanner app does, but with you placing the corners instead of an algorithm guessing.</p>
+  </header>
+
+  <div class="card">
+    <div class="dropzone" id="dropzone">
+      <p><strong>Click to upload</strong> or drag a photo here</p>
+      <p style="margin-top:4px;">JPG, PNG, or WebP</p>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <section id="editorSection">
+      <div class="stage-outer" id="stageOuter">
+        <img id="previewImg" alt="Uploaded photo">
+        <svg id="overlay"></svg>
+      </div>
+
+      <div class="coords" id="coordsRow"></div>
+
+      <div class="row">
+        <label class="check">
+          <input type="checkbox" id="snapAspect" checked>
+          Snap to standard card ratio
+        </label>
+        <div class="field">
+          <label for="aspectInput">Ratio (long / short)</label>
+          <input type="number" id="aspectInput" value="1.545" step="0.001" min="1">
+        </div>
+        <div class="field">
+          <label for="widthInput">Output width (px, optional)</label>
+          <input type="number" id="widthInput" placeholder="auto" min="10">
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--ink-soft);margin:6px 0 0;">Default 1.545 is the 85 x 55mm kpop photocard size. Use 1.586 for a standard ID/credit card.</p>
+
+      <div class="row">
+        <label class="check">
+          <input type="checkbox" id="roundCorners" checked>
+          Round the corners
+        </label>
+        <div class="field">
+          <label for="radiusInput">Corner radius (% of short side)</label>
+          <input type="number" id="radiusInput" value="5" step="0.5" min="0" max="20">
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--ink-soft);margin:6px 0 0;">Trims the small background-colored triangles that show up at each corner when a physically rounded card is warped to a perfect rectangle.</p>
+
+      <div class="actions">
+        <button id="resetBtn">Reset points</button>
+        <button id="flattenBtn" class="primary">Flatten card</button>
+      </div>
+
+      <p class="status" id="status"></p>
+    </section>
+
+    <section id="resultSection">
+      <div class="stage-outer" id="resultStage" style="width:auto;height:auto;display:inline-block;">
+        <canvas id="outputCanvas"></canvas>
+      </div>
+      <div class="result-actions">
+        <a class="download" id="downloadLink" download="card.png">Download PNG</a>
+        <button id="backBtn">Adjust corners</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const editorSection = document.getElementById('editorSection');
+  const resultSection = document.getElementById('resultSection');
+  const stageOuter = document.getElementById('stageOuter');
+  const previewImg = document.getElementById('previewImg');
+  const overlay = document.getElementById('overlay');
+  const coordsRow = document.getElementById('coordsRow');
+  const statusEl = document.getElementById('status');
+  const snapAspectEl = document.getElementById('snapAspect');
+  const aspectInputEl = document.getElementById('aspectInput');
+  const widthInputEl = document.getElementById('widthInput');
+  const roundCornersEl = document.getElementById('roundCorners');
+  const radiusInputEl = document.getElementById('radiusInput');
+  const resetBtn = document.getElementById('resetBtn');
+  const flattenBtn = document.getElementById('flattenBtn');
+  const backBtn = document.getElementById('backBtn');
+  const outputCanvas = document.getElementById('outputCanvas');
+  const downloadLink = document.getElementById('downloadLink');
+
+  const LABELS = ['TL','TR','BR','BL'];
+  const COLORS = ['#2E5090','#2E5090','#2E5090','#2E5090'];
+
+  let naturalW = 0, naturalH = 0;
+  let displayW = 0, displayH = 0;
+  let scale = 1;
+  let points = [];
+  let sourceCanvas = null;
+  let sourceCtx = null;
+  let sourceData = null;
+  let dragIndex = -1;
+
+  function setStatus(msg, isErr){
+    statusEl.textContent = msg || '';
+    statusEl.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => {
+    if (e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+  });
+
+  function loadFile(file){
+    if (!file.type.startsWith('image/')){
+      setStatus('That file does not look like an image.', true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => initImage(img);
+      img.onerror = () => setStatus('Could not read that image.', true);
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function initImage(img){
+    naturalW = img.naturalWidth;
+    naturalH = img.naturalHeight;
+
+    const maxDisplay = Math.min(680, window.innerWidth - 64);
+    scale = naturalW > maxDisplay ? maxDisplay / naturalW : 1;
+    displayW = Math.round(naturalW * scale);
+    displayH = Math.round(naturalH * scale);
+
+    previewImg.src = img.src;
+    previewImg.style.width = displayW + 'px';
+    previewImg.style.height = displayH + 'px';
+    stageOuter.style.width = displayW + 'px';
+    stageOuter.style.height = displayH + 'px';
+    overlay.setAttribute('width', displayW);
+    overlay.setAttribute('height', displayH);
+    overlay.setAttribute('viewBox', `0 0 ${displayW} ${displayH}`);
+
+    const capW = Math.min(naturalW, 3200);
+    const capScale = capW / naturalW;
+    sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = Math.round(naturalW * capScale);
+    sourceCanvas.height = Math.round(naturalH * capScale);
+    sourceCtx = sourceCanvas.getContext('2d');
+    sourceCtx.imageSmoothingEnabled = true;
+    sourceCtx.imageSmoothingQuality = 'high';
+    sourceCtx.drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
+    sourceData = sourceCtx.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
+
+    resetPoints();
+    editorSection.classList.add('visible');
+    resultSection.classList.remove('visible');
+    setStatus('');
+  }
+
+  function resetPoints(){
+    const inX = displayW * 0.15, inY = displayH * 0.15;
+    points = [
+      {x: inX,            y: inY},
+      {x: displayW - inX, y: inY},
+      {x: displayW - inX, y: displayH - inY},
+      {x: inX,            y: displayH - inY},
+    ];
+    drawOverlay();
+  }
+
+  function drawOverlay(){
+    const pts = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    let svg = `<polygon points="${pts}" fill="rgba(46,80,144,0.10)" stroke="#2E5090" stroke-width="2"/>`;
+    points.forEach((p, i) => {
+      svg += `
+        <g class="handle" data-idx="${i}">
+          <circle cx="${p.x}" cy="${p.y}" r="14" fill="rgba(46,80,144,0.15)"></circle>
+          <circle cx="${p.x}" cy="${p.y}" r="6" fill="#2E5090" stroke="#fff" stroke-width="2"></circle>
+          <text x="${p.x}" y="${p.y - 18}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="600" fill="#1B3766">${LABELS[i]}</text>
+        </g>`;
+    });
+    overlay.innerHTML = svg;
+    attachHandleEvents();
+    updateCoordsRow();
+  }
+
+  function attachHandleEvents(){
+    overlay.querySelectorAll('.handle').forEach(g => {
+      g.addEventListener('pointerdown', onPointerDown);
+    });
+  }
+
+  function onPointerDown(e){
+    dragIndex = parseInt(e.currentTarget.getAttribute('data-idx'), 10);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+
+  overlay.addEventListener('pointermove', e => {
+    if (dragIndex < 0) return;
+    const rect = overlay.getBoundingClientRect();
+    let x = (e.clientX - rect.left) * (displayW / rect.width);
+    let y = (e.clientY - rect.top) * (displayH / rect.height);
+    x = Math.max(0, Math.min(displayW, x));
+    y = Math.max(0, Math.min(displayH, y));
+    points[dragIndex] = {x, y};
+    drawOverlay();
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(evt => {
+    overlay.addEventListener(evt, () => { dragIndex = -1; });
+  });
+
+  function updateCoordsRow(){
+    coordsRow.innerHTML = points.map((p, i) => {
+      const nx = Math.round(p.x / scale);
+      const ny = Math.round(p.y / scale);
+      return `<div><b>${LABELS[i]}</b>${nx}, ${ny}px</div>`;
+    }).join('');
+  }
+
+  resetBtn.addEventListener('click', resetPoints);
+
+  function squareToQuad(pts){
+    const [p0, p1, p2, p3] = pts;
+    const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
+    const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
+
+    let a,b,c,d,e,f,g,h;
+    if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9){
+      a = p1.x - p0.x; b = p2.x - p1.x; c = p0.x;
+      d = p1.y - p0.y; e = p2.y - p1.y; f = p0.y;
+      g = 0; h = 0;
+    } else {
+      const denom = dx1*dy2 - dx2*dy1;
+      g = (dx3*dy2 - dx2*dy3) / denom;
+      h = (dx1*dy3 - dx3*dy1) / denom;
+      a = p1.x - p0.x + g*p1.x;
+      b = p3.x - p0.x + h*p3.x;
+      c = p0.x;
+      d = p1.y - p0.y + g*p1.y;
+      e = p3.y - p0.y + h*p3.y;
+      f = p0.y;
+    }
+    return function(u, v){
+      const w = g*u + h*v + 1;
+      return [ (a*u + b*v + c) / w, (d*u + e*v + f) / w ];
+    };
+  }
+
+  function sampleBilinear(data, sw, sh, x, y){
+    x = Math.max(0, Math.min(sw - 1.001, x));
+    y = Math.max(0, Math.min(sh - 1.001, y));
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const x1 = x0 + 1, y1 = y0 + 1;
+    const fx = x - x0, fy = y - y0;
+    const idx = (xx, yy) => (yy * sw + xx) * 4;
+    const out = [0,0,0,0];
+    for (let c = 0; c < 4; c++){
+      const v00 = data[idx(x0,y0)+c], v10 = data[idx(x1,y0)+c];
+      const v01 = data[idx(x0,y1)+c], v11 = data[idx(x1,y1)+c];
+      const top = v00 + (v10 - v00) * fx;
+      const bot = v01 + (v11 - v01) * fx;
+      out[c] = top + (bot - top) * fy;
+    }
+    return out;
+  }
+
+  flattenBtn.addEventListener('click', () => {
+    setStatus('Flattening…');
+    flattenBtn.disabled = true;
+    setTimeout(runFlatten, 10);
+  });
+
+  function runFlatten(){
+    try {
+      const capScale = sourceCanvas.width / naturalW;
+      const srcPts = points.map(p => ({
+        x: (p.x / scale) * capScale,
+        y: (p.y / scale) * capScale,
+      }));
+
+      const wA = Math.hypot(srcPts[2].x - srcPts[3].x, srcPts[2].y - srcPts[3].y);
+      const wB = Math.hypot(srcPts[1].x - srcPts[0].x, srcPts[1].y - srcPts[0].y);
+      let outW = Math.round(Math.max(wA, wB));
+      const hA = Math.hypot(srcPts[1].x - srcPts[2].x, srcPts[1].y - srcPts[2].y);
+      const hB = Math.hypot(srcPts[0].x - srcPts[3].x, srcPts[0].y - srcPts[3].y);
+      let outH = Math.round(Math.max(hA, hB));
+
+      if (snapAspectEl.checked){
+        const ratio = parseFloat(aspectInputEl.value) || 1.586;
+        if (outW >= outH) outH = Math.round(outW / ratio);
+        else outW = Math.round(outH / ratio);
+      }
+
+      const targetWidth = parseInt(widthInputEl.value, 10);
+      if (targetWidth && targetWidth > 0){
+        const s = targetWidth / outW;
+        outW = targetWidth;
+        outH = Math.round(outH * s);
+      }
+
+      outW = Math.max(1, Math.min(outW, 4000));
+      outH = Math.max(1, Math.min(outH, 4000));
+
+      const mapFn = squareToQuad(srcPts);
+      outputCanvas.width = outW;
+      outputCanvas.height = outH;
+      const outCtx = outputCanvas.getContext('2d');
+      const outImg = outCtx.createImageData(outW, outH);
+      const sw = sourceCanvas.width, sh = sourceCanvas.height;
+      const data = sourceData.data;
+      const out = outImg.data;
+
+      const radiusPct = roundCornersEl.checked ? (parseFloat(radiusInputEl.value) || 0) : 0;
+      const radius = (radiusPct / 100) * Math.min(outW, outH);
+
+      function cornerAlpha(px, py){
+        if (radius <= 0) return 255;
+        let cx = null, cy = null;
+        if (px < radius && py < radius){ cx = radius; cy = radius; }
+        else if (px > outW - radius && py < radius){ cx = outW - radius; cy = radius; }
+        else if (px < radius && py > outH - radius){ cx = radius; cy = outH - radius; }
+        else if (px > outW - radius && py > outH - radius){ cx = outW - radius; cy = outH - radius; }
+        else return 255;
+        const dist = Math.hypot(px - cx, py - cy);
+        const a = (radius + 0.5 - dist);
+        return Math.max(0, Math.min(255, a * 255));
+      }
+
+      for (let j = 0; j < outH; j++){
+        const v = (j + 0.5) / outH;
+        for (let i = 0; i < outW; i++){
+          const u = (i + 0.5) / outW;
+          const [sx, sy] = mapFn(u, v);
+          const px = sampleBilinear(data, sw, sh, sx, sy);
+          const o = (j * outW + i) * 4;
+          out[o] = px[0]; out[o+1] = px[1]; out[o+2] = px[2];
+          out[o+3] = radius > 0 ? cornerAlpha(i + 0.5, j + 0.5) : 255;
+        }
+      }
+      outCtx.putImageData(outImg, 0, 0);
+
+      outputCanvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+      }, 'image/png');
+
+      editorSection.classList.remove('visible');
+      resultSection.classList.add('visible');
+      setStatus('');
+    } catch(err){
+      setStatus('Something went wrong flattening the image: ' + err.message, true);
+    } finally {
+      flattenBtn.disabled = false;
+    }
+  }
+
+  backBtn.addEventListener('click', () => {
+    resultSection.classList.remove('visible');
+    editorSection.classList.add('visible');
+  });
+})();
+</script>
+</body>
+</html>
